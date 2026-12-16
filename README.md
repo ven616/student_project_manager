@@ -171,7 +171,12 @@ git log --oneline
 
 # 查看当前工作区状态
 git status
+
+# 推送到 GitHub 远程仓库
+git push
 ```
+
+远程仓库地址：`https://github.com/ven616/student_project_manager.git`，默认分支 `main`，本地 `main` 已跟踪 `origin/main`，日常提交后执行 `git push` 即可同步。
 
 `.gitignore` 已忽略 `__pycache__/`、`*.pyc`、`.idea/` 与内部目录 `.workbuddy/`，
 避免把本机 IDE 配置与内部临时文件带入仓库。`project.db` 与示例数据脚本 `database/seed.py`

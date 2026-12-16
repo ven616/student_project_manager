@@ -111,3 +111,15 @@
 - 审查与改动：1）AI_LOG 记录标题由 `###` 调整为规范的 `## 记录 N —— <类型>`，早期阶段总结整理为记录 1~4 并补全六要素；2）新增 `.gitignore`，忽略 `__pycache__/`、`*.pyc`、`.idea/`、`.workbuddy/`，避免本机 IDE 配置与内部目录进入仓库；3）在仓库内配置本地提交身份，按"数据库与模型层 → 业务服务层 → 界面与测试 → 文档与示例数据"分次提交，提交信息写明实际改动；4）规则写入 `.workbuddy/memory/MEMORY.md` 作为后续每次执行的约束。
 - 改动理由：agent.md 第 8 节要求每次使用 AI 或变更代码后按格式追加 AI_LOG；第 7.5 节与提交材料说明要求 Git 记录能看出做了什么；规则沉淀避免后续遗漏更新记录。
 - 验证方式：`git log --oneline` 确认多次有实质内容的提交、`git status` 确认工作区干净；核对 AI_LOG 每条记录均包含六要素且类型属于四种允许类型；`python -m unittest tests.test_services` 仍全部通过。
+
+---
+
+## 记录 10 —— 文档整理
+
+- 工具：WorkBuddy
+- 任务：将本地 Git 仓库关联到 GitHub 远程仓库并推送，涉及 `.git/config`（远程 origin）、`README.md`、`AI_LOG.md`
+- 提示词：可以创建完之后，拿那个链接给AI，他叫他帮你push，配置一下git 网站https://github.com/ven616/student_project_manager.git
+- 输出摘要：添加远程 `origin` 指向 `https://github.com/ven616/student_project_manager.git`；`git push -u origin main` 推送成功，本地 `main` 建立对 `origin/main` 的跟踪。
+- 审查与改动：1）推送前先 `ls-remote` 确认远程仓库可访问且为空仓库，避免远程已有内容导致冲突；2）用 `git ls-remote origin` 复核远程 `main` 已指向最新提交 `dbb3e50`；3）在 README 版本管理章节补充远程仓库地址与 `git push` 用法。
+- 改动理由：提交材料说明要求有 Git 提交记录，推送到 GitHub 便于教师查看完整提交历史；README 写明远程地址方便后续协作。
+- 验证方式：`git remote -v` 显示 origin 地址正确；`git status -sb` 显示 `## main...origin/main` 无落后提示；`git ls-remote origin` 返回与本地最新提交一致的 `refs/heads/main`。
