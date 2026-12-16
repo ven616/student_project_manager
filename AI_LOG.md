@@ -1,0 +1,113 @@
+# 人工智能工具使用记录（AI_LOG）
+
+> 记录写作规范（依据 agent.md 第 8 节）：
+> 每条记录标题固定为 `## 记录 N —— <类型>`，类型只能是 **代码生成 / 错误排查 / 测试编写 / 文档整理**；
+> 六要素齐全：**工具、提示词原文、工具输出摘要、本人的审查与改动、改动理由、验证方式**（另附任务说明）。
+
+---
+
+## 记录 1 —— 代码生成
+
+- 工具：WorkBuddy
+- 任务：搭建项目骨架与数据库层，涉及 `config.py`、`database/schema.sql`、`database/db.py`、`main.py`、`requirements.txt`
+- 提示词：我在做一个 Python 标准的《学生项目管理系统》课程项目，使用 sqlite3。请只用标准库搭建数据层：1）`config.py` 统一管理数据库与建表脚本路径，不硬编码；2）`schema.sql` 建立 students、projects、enrollments、tasks、grades 五张表，设置主键、外键、CHECK 约束与 UNIQUE 约束，外键采用级联更新/删除，并建常用查询索引；3）`db.py` 提供 `get_conn()`（开启外键约束与 Row 行工厂）、`init_db()` 与参数化查询工具函数，函数带类型注解与文档字符串；4）`main.py` 只做入口：初始化数据库后启动界面，不承载业务规则；5）`requirements.txt` 记录仅标准库、无第三方依赖。
+- 输出摘要：生成了 config.py（BASE_DIR / DB_PATH / SCHEMA_PATH）、schema.sql（五张表、CHECK、UNIQUE、外键级联、索引）、db.py（DatabaseError 统一异常、get_conn、init_db、execute/fetch_one/fetch_all 参数化工具）、main.py 与 requirements.txt。
+- 审查与改动：1）在 `db.py` 增加 `EXPECTED_SCHEMA` 与 `check_schema()`，在 init_db 建表前检测"旧库表存在但字段不匹配"的情况并给出明确提示，避免后续建索引报难懂的 `no such column`；2）`PRAGMA foreign_keys = ON` 必须对每个连接显式开启（SQLite 默认关闭），已写入 `get_conn`；3）`init_db` 依赖 `CREATE TABLE IF NOT EXISTS`，保证重复启动不重复建表、不清空已有数据。
+- 改动理由：任务书要求数据库设计包含五类实体、主键与外键约束合理，且"关闭程序后重新启动原有数据仍然存在"。结构校验与显式外键是保证这两点的必要条件。
+- 验证方式：连续启动 `python main.py` 两次，确认表未重复创建且数据保留；用 `PRAGMA table_info` 逐个核对五张表字段与 schema.sql 一致。
+
+---
+
+## 记录 2 —— 代码生成
+
+- 工具：WorkBuddy
+- 任务：生成实体模型、学生/项目业务服务与输入校验，涉及 `models/base.py`、`models/student.py`、`models/project.py`、`models/grade.py`、`services/student_service.py`、`services/project_service.py`、`utils/validators.py`
+- 提示词：基于已有 `database/schema.sql`，请为系统编写模型层与业务层：1）models 用 dataclass 封装 Student、Project、Grade，提供 `from_row()` 与 `to_dict()`，空值安全转换；2）`student_service` 实现学生增删改查、按姓名模糊查询；3）`project_service` 实现项目增删改查、按项目名称/指导教师模糊筛选，以及 `join_project` 选题：依次校验学号合法、学生存在、未重复选题、项目名额（capacity=0 表示不限名额）；4）`utils/validators.py` 提供学号、姓名、分数（0~100）、名额、角色校验；5）所有写操作返回布尔值、区分 IntegrityError 与其它数据库错误并回滚；6）全部参数化查询、snake_case 命名、类型注解、文档字符串，只用标准库。
+- 输出摘要：生成了 base.py 的行转字典与类型安全转换工具、三个实体 dataclass、student_service 的全套 CRUD 与学生查询、project_service 的项目 CRUD / search_projects / join_project / update_member_role / list_project_members，以及 validators 的校验函数集。
+- 审查与改动：1）将 `join_project` 的重复选题校验放在名额校验之前，避免"名额已满"掩盖"已选过"的真实原因；2）`update_project` 收紧名额时检查不能小于当前已选人数；3）`update_project` 改用后台查询统计已选人数后再更新，防止绕过业务规则；4）在测试中发现 `student_service` 缺少 `add_student` 与 `get_student_by_id`，已补齐并保留 `get_student` 别名。
+- 改动理由：任务书明确要求"选题关联管理需对项目名额与重复选题进行校验"，校验顺序影响用户能否得到准确提示；补齐缺失函数保证测试与界面能调用。
+- 验证方式：运行 `python -m unittest tests.test_services`，名额已满、重复选题、重复学号、班级统计等用例全部通过；用 CLI 手工走通学生与项目增删改查。
+
+---
+
+## 记录 3 —— 代码生成
+
+- 工具：WorkBuddy
+- 任务：实现基础数据统计与命令行界面，涉及 `services/stats_service.py`、`ui/cli.py`、`services/__init__.py`、`models/__init__.py`
+- 提示词：请为已有模型和服务的系统补充统计与命令行界面：1）`stats_service` 用 NamedTuple 返回结果，实现 `count_students_per_project`（各项目参与人数，没有选题的项目也列出并为 0）与 `class_statistics`（各班级学生人数与平均成绩，无成绩时平均分为空）；2）`ui/cli.py` 实现主菜单与子菜单（学生管理、项目管理、选题管理、数据统计），所有输入错误就地提示并返回上级，绝不抛异常；3）表格输出按中文显示宽度对齐；4）界面层不允许出现任何 SQL，只调用 services 层；5）只用标准库。
+- 输出摘要：生成了 stats_service.py 的两个统计函数与 NamedTuple 结果类型，以及 cli.py 的菜单定义、输入辅助函数、中文宽度对齐表格、子菜单循环与异常兜底。
+- 审查与改动：1）用 `unicodedata.east_asian_width` 计算显示宽度解决中英文混排表格错位；2）参与人数统计以 projects 左连接 enrollments，保证"未开张"的项目也能出现在结果中；3）`_submenu_loop` 捕获 Exception 记日志并提示，保证界面不崩；4）所有输入校验与格式化留在 service/validators，cli 只做输入与展示。
+- 改动理由：任务书要求"数据展示清晰可读、空结果给出明确提示、界面具备基本输入校验且不因非法输入异常终止"。
+- 验证方式：启动 `python main.py` 走通全部菜单路径，空表查询给出提示，非数字项目编号给出提示而不崩溃；3 个单元测试全部通过。
+
+---
+
+## 记录 4 —— 测试编写
+
+- 工具：WorkBuddy
+- 任务：编写初版单元测试并修复测试暴露的缺失函数，涉及 `tests/test_services.py`、`services/student_service.py`
+- 提示词：请用 unittest 为项目编写 3 个测试用例：1）新增学生成功后可被按学号查到，重复学号返回 False；2）名额已满与重复选题时 `join_project` 返回 False；3）`count_students_per_project` 统计人数正确（验证无人参与的项目人数为 0）。使用 `':memory:'` 内存数据库并执行 `schema.sql` 建表，每个用例独立，不操作磁盘文件。若导入报错请定位问题。
+- 输出摘要：生成了 `TestServices` 三个用例；测试导入时提示 `student_service` 缺少 `add_student`、`get_student_by_id` 等定义，需先补齐。
+- 审查与改动：在 `student_service.py` 补齐 `add_student`、`get_student_by_id`（别名 `get_student`）等函数，确保重复学号捕获 IntegrityError 后返回 False 并回滚。
+- 改动理由：测试是提交材料的核心证据之一；缺失函数导致测试无法导入，说明代码不完整，补齐后才能验证业务规则。
+- 验证方式：`python -m unittest tests.test_services -v` 全部 OK；重新启动 `main.py` 确认 CLI 全流程可运行。
+
+---
+
+## 记录 5 —— 代码生成
+
+- 工具：WorkBuddy
+- 任务：补全成绩管理与项目/任务状态功能，涉及 `models/task.py`、`models/project.py`、`services/grade_service.py`、`services/task_service.py`、`services/stats_service.py`、`services/project_service.py`、`utils/validators.py`、`ui/cli.py`
+- 提示词：我的学生项目管理系统数据库里已有 grades 表和 projects.status、tasks.status 字段，但模型层、业务层和 CLI 界面都没有贯通成绩和状态功能。请按分层架构补全：Project 模型增加 status 字段；新增 Task 模型含状态流转规则与逾期判断；新增 grade_service 实现成绩增删改查与录入校验（分数 0~100、学生须已选题）；新增 task_service 实现任务增删改查、状态流转与逾期提示；stats_service 增加成绩排名（同分并列）、最高/最低/平均分与分数分布；CLI 增加成绩管理和任务进度管理菜单。要求全部参数化查询、类型注解、文档字符串，不使用第三方库。
+- 输出摘要：给出了各层完整实现。项目状态取值为未开始/进行中/已结束，任务状态为未开始/进行中/已完成；成绩排名用竞赛排名法；任务逾期由 SQL 粗筛加模型精确判断。
+- 审查与改动：1）原方案把"已完成"设为终态无法流转，改为允许重开为"进行中"，符合任务书三态双向流转的要求；2）原任务服务把空负责人写成空串触发外键约束失败，改为写入 NULL，并同步处理 `database/seed.py`；3）CLI 打印成绩/任务列表的辅助函数原想用全局变量传递数据库连接，改为显式传入 `conn` 参数，保持分层清晰；4）补充 `set_project_status` 与 `count_projects_by_status`，使项目状态既能单独修改又能在统计中展示。
+- 改动理由：保证成绩与状态功能从数据层到界面层全链路可用，符合任务书的校验、异常处理与工程规范要求。
+- 验证方式：在内存数据库中构造 2 名学生、1 个项目、2 条选题，验证成绩越界/未选题/重复录入均被拒绝，排名与分布统计正确；验证项目状态与任务状态流转、非法状态被拒绝；验证逾期任务仅包含"未完成且过期"的记录。单元测试共 6 个用例全部通过。
+
+---
+
+## 记录 6 —— 错误排查
+
+- 工具：WorkBuddy
+- 任务：修复新增任务时的外键约束错误，涉及 `services/task_service.py`、`database/seed.py`
+- 提示词：运行新增任务功能时报 `sqlite3.IntegrityError: FOREIGN KEY constraint failed`，任务的 assignee_id 允许为空但对应 students 表外键。请指出原因并给出最小修改方案，不要重写整个函数。
+- 输出摘要：指出空字符串 "" 被当作外键值去匹配 students 表，表中不存在学号为空串的学生，导致约束失败；应把空串规范化为 NULL。
+- 审查与改动：在 `add_task` 与 `update_task` 的参数绑定处将 `normalize_text(assignee_id) or None` 传入；`database/seed.py` 构造任务数据时同样把空负责人转为 None。校验函数 `_student_exists` 对空串仍返回 True（表示未分配合法），无需改动。
+- 改动理由：NULL 是 SQL 中表示"无值"的正确方式，空串不是合法外键；最小改动避免影响其它校验逻辑。
+- 验证方式：构造无负责人的任务成功新增，任务列表显示负责人为 "-"，逾期与状态流转功能正常；重新运行单元测试全部通过。
+
+---
+
+## 记录 7 —— 测试编写
+
+- 工具：WorkBuddy
+- 任务：为成绩、状态与逾期功能编写单元测试，涉及 `tests/test_services.py`
+- 提示词：请为以下业务函数编写 unittest 测试用例，使用内存数据库 `':memory:'` 并执行 `schema.sql` 建表：`grade_service.add_grade` 的分数越界与未选题校验、`stats_service.grade_ranking` 的并列排名、`stats_service.score_distribution` 的分数段计数、`project_service.set_project_status`、`task_service.set_task_status` 的状态流转规则、`task_service.list_overdue_tasks` 的逾期判断（需传入固定参考日期便于测试）。要求用例独立、断言明确。
+- 输出摘要：给出了新增测试类 `TestGradeAndStatus`，含 3 个用例，`setUp` 中准备公共数据，每个用例验证一项核心业务逻辑。
+- 审查与改动：1）原用例断言分数段计数有误（把 90 分和 80 分都算进 80-89 段），核对分数段定义后改为分别断言 90-100 段 1 条、80-89 段 1 条；2）补充 `from datetime import date` 导入，供逾期用例传入固定参考日期；3）增加断言验证"同分并列"与"重复录入失败"等边界。
+- 改动理由：测试用例是材料评审的核心证据之一，必须断言准确、可一键运行。
+- 验证方式：`python -m unittest tests.test_services -v`，结果 Ran 6 tests OK。
+
+---
+
+## 记录 8 —— 文档整理
+
+- 工具：WorkBuddy
+- 任务：补全提交材料说明，涉及 `README.md`、`AI_LOG.md`
+- 提示词：根据期末考核提交材料说明补全 README.md，要求包含功能说明、运行环境、依赖安装、启动命令、目录结构，并说明示例数据由程序脚本生成；补充项目说明书要求的算法与数据结构说明、SQL 执行链路说明两段；在 AI_LOG.md 中按六要素格式记录本次改动。
+- 输出摘要：给出了完整 README，含六模块功能说明、分层结构图、关键算法说明与"录入成绩"的 SQL 执行链路说明；目录结构更新为补全后的文件清单。
+- 审查与改动：核对 README 中的文件路径与实际代码一致；补充成绩/任务示例数据条数与逾期任务的说明，明确这些是程序生成数据；将 AI_LOG 由阶段总结升级为含六要素的规范记录。
+- 改动理由：本次考核取消现场答辩，提交材料是评分主要依据，凡材料中找不到证据的内容按未实现处理。
+- 验证方式：逐项对照提交材料说明的自查清单核对 README 章节完整性；确认文中命令（`python main.py`、`python database/seed.py`、`python -m unittest tests.test_services -v`）均可实际执行。
+
+---
+
+## 记录 9 —— 文档整理
+
+- 工具：WorkBuddy
+- 任务：按 agent.md 沉淀"每次执行"的规则、按格式规范 AI_LOG、更新 README 并初始化 Git 提交记录，涉及 `AI_LOG.md`、`README.md`、`.gitignore`、`.workbuddy/memory/MEMORY.md`
+- 提示词：按照 agent.md 记录几条规则每次执行；按照格式更新那个 AI_LOG；更新 README；提交 git。
+- 输出摘要：提炼 agent.md 的执行规则清单；把 AI_LOG 统一为 `## 记录 N —— <类型>` 格式并补齐六要素；更新 README 增加开发规范与版本管理章节；初始化 Git 仓库并按模块分次提交。
+- 审查与改动：1）AI_LOG 记录标题由 `###` 调整为规范的 `## 记录 N —— <类型>`，早期阶段总结整理为记录 1~4 并补全六要素；2）新增 `.gitignore`，忽略 `__pycache__/`、`*.pyc`、`.idea/`、`.workbuddy/`，避免本机 IDE 配置与内部目录进入仓库；3）在仓库内配置本地提交身份，按"数据库与模型层 → 业务服务层 → 界面与测试 → 文档与示例数据"分次提交，提交信息写明实际改动；4）规则写入 `.workbuddy/memory/MEMORY.md` 作为后续每次执行的约束。
+- 改动理由：agent.md 第 8 节要求每次使用 AI 或变更代码后按格式追加 AI_LOG；第 7.5 节与提交材料说明要求 Git 记录能看出做了什么；规则沉淀避免后续遗漏更新记录。
+- 验证方式：`git log --oneline` 确认多次有实质内容的提交、`git status` 确认工作区干净；核对 AI_LOG 每条记录均包含六要素且类型属于四种允许类型；`python -m unittest tests.test_services` 仍全部通过。
