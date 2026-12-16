@@ -1,0 +1,10 @@
+# Python 缓存与编译产物
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE 配置
+.idea/
+
+# 内部工作目录（不属于交付物）
+.workbuddy/
