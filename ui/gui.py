@@ -833,19 +833,26 @@ class StudentsPage(_Page):
 
     def _build(self) -> None:
         _add_page_header(self, "学生信息管理", "支持按学号或姓名筛选；双击行可修改。")
-        toolbar: ttk.Frame = ttk.Frame(self)
-        toolbar.pack(fill="x", pady=(0, 10))
-        ttk.Label(toolbar, text="关键字：").pack(side="left")
+        filter_bar: ttk.Frame = ttk.Frame(self)
+        filter_bar.pack(fill="x", pady=(0, 8))
+        ttk.Label(filter_bar, text="关键字：").pack(side="left")
         self.keyword_var: tk.StringVar = tk.StringVar()
-        keyword_entry: ttk.Entry = ttk.Entry(toolbar, textvariable=self.keyword_var, width=22)
+        keyword_entry: ttk.Entry = ttk.Entry(filter_bar, textvariable=self.keyword_var, width=22)
         keyword_entry.pack(side="left", padx=(0, 8))
         keyword_entry.bind("<Return>", lambda _event: self.refresh())
-        ttk.Button(toolbar, text="查询", command=self.refresh).pack(side="left")
-        ttk.Button(toolbar, text="重置", command=self._reset).pack(side="left", padx=(6, 18))
-        ttk.Button(toolbar, text="新增学生", command=self._add).pack(side="left", padx=3)
-        ttk.Button(toolbar, text="修改", command=self._edit).pack(side="left", padx=3)
-        ttk.Button(toolbar, text="删除", command=self._delete).pack(side="left", padx=3)
-        ttk.Button(toolbar, text="刷新", command=self.refresh).pack(side="right")
+        ttk.Button(filter_bar, text="查询", command=self.refresh).pack(side="left")
+        ttk.Button(filter_bar, text="重置", command=self._reset).pack(side="left", padx=(6, 0))
+
+        # 操作按钮单独一行：放在筛选栏外，窗口缩到最小尺寸时也不会被挤掉
+        action_bar: ttk.Frame = ttk.Frame(self)
+        action_bar.pack(fill="x", pady=(0, 10))
+        ttk.Button(action_bar, text="新增学生", command=self._add).pack(side="left", padx=(0, 3))
+        ttk.Button(action_bar, text="修改", command=self._edit).pack(side="left", padx=3)
+        self.delete_button: ttk.Button = ttk.Button(
+            action_bar, text="删除", command=self._delete
+        )
+        self.delete_button.pack(side="left", padx=3)
+        ttk.Button(action_bar, text="刷新", command=self.refresh).pack(side="right")
 
         self.hint_var: tk.StringVar = tk.StringVar(value="")
         ttk.Label(self, textvariable=self.hint_var, foreground=COLOR_MUTED).pack(

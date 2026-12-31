@@ -147,3 +147,15 @@
 - 审查与改动：1）用 `try/except` 包裹模块级 `import tkinter`，缺失时通过 `@unittest.skipUnless` 整类跳过，避免默认 Python 缺少 Tk 时整个测试模块导入失败；2）在 `setUp` 中捕获 `tk.TclError`（无图形显示环境）并调用 `skipTest`，同时关闭数据库连接；3）`tearDown` 中销毁窗口并关闭连接，保证用例独立、不操作磁盘数据库文件。
 - 改动理由：图形界面是本系统的主要入口，需有可重复执行的回归测试验证页面与表格能正常构建刷新；同时测试必须能在无 Tk 的默认 Python 环境优雅跳过。
 - 验证方式：`"/d/Program Files/Python3.14/python.exe" -m unittest tests.test_gui -v` → Ran 1 test OK；同解释器 `python -m unittest discover -s tests -v` → Ran 7 tests OK；默认 Python 运行 `discover -s tests` → Ran 7 tests OK（skipped=1）；`python -m unittest tests.test_services` → Ran 6 tests OK。
+
+---
+
+## 记录 13 —— 代码生成
+
+- 工具：WorkBuddy
+- 任务：在学生信息管理页补上删除按钮并保证其稳定可见，涉及 `ui/gui.py`、`README.md`
+- 提示词：再补一个删除按钮，学生管理页加进去
+- 输出摘要：`StudentsPage._build` 将原来的单行工具栏拆分为「筛选栏」（关键字、查询、重置）与「操作栏」（新增学生、修改、删除、刷新）两行；删除按钮保存为 `self.delete_button` 供测试与交互引用；`README.md` 图形界面交互路径补充两行布局说明。
+- 审查与改动：1）排查发现删除按钮原本已在学生页工具栏中，但该行同时放了筛选框与 5 个按钮，总宽约 964px，窗口缩到最小尺寸 1000px 或系统放大字体/高 DPI 时「删除」「刷新」会被挤出可视区域而看不到——这正是用户感知为"没有删除按钮"的原因；2）按钮切到独立操作栏并置左，与项目管理页的「筛选栏 + 操作栏」布局保持一致；3）删除仍沿用 `messagebox.askyesno` 二次确认，确认后调用 `student_service.delete_student` 并刷新列表与状态栏；4）未改动任何 SQL 或业务规则，界面仍只调用 service 层。
+- 改动理由：删除是学生管理页的基本操作，按钮必须始终可见可用；单行工具栏在最小窗口尺寸下存在裁剪隐患，拆行后布局在 1180x740 与 1000x640 两种尺寸下均不会裁剪。
+- 验证方式：用带 Tk 的 Python 3.14 在真实 `project.db` 上检查「删除」按钮映射状态与坐标——默认 1180x740 与最小 1000x640 下均为 mapped=1、x=434~548（完全位于窗口内）；在内存数据库中选中记录后调用 `delete_button.invoke()`（确认框打桩返回 True），列表行数由 1 变为 0、`student_service.get_student` 返回 None、状态栏显示"已删除学生：T001。"；`python -m unittest discover -s tests` → Ran 7 tests OK。
