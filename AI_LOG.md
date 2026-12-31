@@ -123,3 +123,27 @@
 - 审查与改动：1）推送前先 `ls-remote` 确认远程仓库可访问且为空仓库，避免远程已有内容导致冲突；2）用 `git ls-remote origin` 复核远程 `main` 已指向最新提交 `dbb3e50`；3）在 README 版本管理章节补充远程仓库地址与 `git push` 用法。
 - 改动理由：提交材料说明要求有 Git 提交记录，推送到 GitHub 便于教师查看完整提交历史；README 写明远程地址方便后续协作。
 - 验证方式：`git remote -v` 显示 origin 地址正确；`git status -sb` 显示 `## main...origin/main` 无落后提示；`git ls-remote origin` 返回与本地最新提交一致的 `refs/heads/main`。
+
+---
+
+## 记录 11 —— 代码生成
+
+- 工具：WorkBuddy
+- 任务：新增 Tkinter 图形交互界面并改造程序入口，涉及 `ui/gui.py`、`main.py`、`README.md`
+- 提示词：再新增ui交互界面，并且同步上传到git仓库
+- 输出摘要：新增 `ui/gui.py`：`App` 主窗口（顶部标题栏、左侧六个功能页导航、底部状态栏）与 `StudentsPage`、`ProjectsPage`、`EnrollPage`、`GradesPage`、`TasksPage`、`StatsPage` 六个页面；提供 `StudentDialog`、`ProjectDialog`、`ChoiceDialog`、`EnrollDialog`、`RoleDialog`、`GradeDialog`、`TaskDialog` 表单弹窗与 `TableDialog` 只读表格弹窗；`main.py` 默认启动图形界面，`--cli` 切换命令行界面，缺少 tkinter 时提示并自动降级到 CLI。
+- 审查与改动：1）界面层只调用 `student_service` / `project_service` / `grade_service` / `task_service` / `stats_service` 与 `utils.validators`，未写任何 SQL；2）学号、成绩的“项目 + 学生”等主键字段在编辑时禁用，避免修改主键破坏外键关联；3）录入成绩时学生下拉框随所选项目动态刷新为该项目成员，防止给未选题学生打分；4）编辑任务时禁用项目与状态，状态仅能通过「流转状态」按 `TASK_STATUS_TRANSITIONS` 规则流转；5）任务表格用红色标注逾期行并设「逾期」列，统计页补充参与人数、班级统计、成绩排名、分数分布、项目状态、逾期任务六个选项卡；6）列表为空或筛选无结果时给出明确文字提示，删除前弹出确认框；7）补充 README 的功能说明、运行环境、启动命令、目录结构、分层结构与图形界面交互路径。
+- 改动理由：`agent.md` 第 2.1 节第 7 条要求提供 Tkinter 桌面界面，第 7.3 节要求界面具备布局设计、输入校验与清晰交互路径且不得把命令行输出简单搬入窗口；原系统只有 CLI，本次补全图形界面并保留 CLI 以兼容无 Tk 环境。
+- 验证方式：使用带 Tk 的 Python 3.14 运行 `ui/gui.py` 与 `main.py` 语法编译通过；用真实 `project.db` 加载六个页面均成功（学生 6、项目 5、成绩 9、任务 7、分数分布 9 条/平均 78.89/最高 95/最低 58、项目状态概览与逾期任务列表正常）；逐一构建 11 种表单弹窗无异常；默认 Python（无 tkinter）运行 `python main.py` 时自动提示并降级进入 CLI 主菜单；现有 6 个服务层测试仍全部通过。
+
+---
+
+## 记录 12 —— 测试编写
+
+- 工具：WorkBuddy
+- 任务：为图形界面编写冒烟测试，涉及 `tests/test_gui.py`
+- 提示词：请为新增的 Tkinter 图形界面编写冒烟测试：使用内存数据库与示例数据创建主窗口，切换全部六个功能页并断言表格展示记录数；当运行环境没有 tkinter 或没有图形显示环境时自动跳过，保证不影响现有测试。
+- 输出摘要：新增 `tests/test_gui.py`，包含 `TestGuiSmoke.test_pages_build_and_refresh` 一个用例：在内存数据库中写入 2 名学生、1 个项目、1 条选题、1 条成绩、1 条任务，创建 `App` 后逐页切换并断言各表格行数（学生 2、项目 1、选题 1、成绩 1、任务 1，统计页参与人数 1、排名 1、分数分布 5 段）。
+- 审查与改动：1）用 `try/except` 包裹模块级 `import tkinter`，缺失时通过 `@unittest.skipUnless` 整类跳过，避免默认 Python 缺少 Tk 时整个测试模块导入失败；2）在 `setUp` 中捕获 `tk.TclError`（无图形显示环境）并调用 `skipTest`，同时关闭数据库连接；3）`tearDown` 中销毁窗口并关闭连接，保证用例独立、不操作磁盘数据库文件。
+- 改动理由：图形界面是本系统的主要入口，需有可重复执行的回归测试验证页面与表格能正常构建刷新；同时测试必须能在无 Tk 的默认 Python 环境优雅跳过。
+- 验证方式：`"/d/Program Files/Python3.14/python.exe" -m unittest tests.test_gui -v` → Ran 1 test OK；同解释器 `python -m unittest discover -s tests -v` → Ran 7 tests OK；默认 Python 运行 `discover -s tests` → Ran 7 tests OK（skipped=1）；`python -m unittest tests.test_services` → Ran 6 tests OK。
