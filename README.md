@@ -114,6 +114,8 @@ student-project-manager/
 │   ├── test_services.py       # 业务层单元测试（6 个用例）
 │   └── test_gui.py            # 图形界面冒烟测试（无 Tk 环境自动跳过）
 ├── project.db                 # 含示例数据的 SQLite 数据库文件
+├── 学生项目管理系统_项目说明书.docx  # 项目说明书（含测试数据执行清单章节）
+├── 测试数据执行清单.md        # 可逐步执行的测试数据准备与验证清单
 ├── requirements.txt           # 依赖清单（仅标准库，无第三方依赖）
 ├── .gitignore                 # 忽略缓存、IDE 与内部目录
 ├── AI_LOG.md                  # 人工智能工具使用记录（六要素规范格式）
